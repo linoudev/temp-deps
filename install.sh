@@ -20,18 +20,22 @@ tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 url="${BASE}/${ASSET}"
 if command -v curl >/dev/null 2>&1; then
   curl -fL --retry 3 "$url" -o "$tmp/$ASSET" || die "download failed: $url"
-else
-  command -v wget >/dev/null 2>&1 || die "need curl or wget"
+elif command -v wget >/dev/null 2>&1; then
   wget -qO "$tmp/$ASSET" "$url" || die "download failed: $url"
+elif command -v python3 >/dev/null 2>&1; then
+  python3 -c "import urllib.request,sys; open(sys.argv[2],'wb').write(urllib.request.urlopen(sys.argv[1]).read())" "$url" "$tmp/$ASSET" || die "download failed: $url"
+else
+  die "need curl, wget or python3 to download"
 fi
 [ -s "$tmp/$ASSET" ] || die "empty download from $url"
 
 say "extracting..."
 if command -v unzip >/dev/null 2>&1; then
   unzip -oq "$tmp/$ASSET" -d "$tmp" || die "unzip failed"
-else
-  command -v python3 >/dev/null 2>&1 || die "need unzip or python3"
+elif command -v python3 >/dev/null 2>&1; then
   python3 -m zipfile -e "$tmp/$ASSET" "$tmp" || die "extract failed"
+else
+  die "need unzip or python3 to extract"
 fi
 DEB="$(ls "$tmp"/*.deb 2>/dev/null | head -1)"
 [ -n "$DEB" ] && [ -s "$DEB" ] || die "no .deb inside the zip"
@@ -45,4 +49,4 @@ else
   $SUDO dpkg -i "$DEB" || die "dpkg not available / install failed"
 fi
 
-say "done, open 'linou' from your applications menu."
+say "done — open 'Linou' from your applications menu."
