@@ -2,7 +2,7 @@
 set -euo pipefail
 
 REPO="linoudev/temp-deps"
-ASSET="linou-tool_amd64.zip"
+ASSET="linou-tool_linux_amd64.tar.gz"
 BASE="https://github.com/${REPO}/releases/latest/download"
 
 g="\033[32m"; r="\033[31m"; d="\033[0m"
@@ -30,23 +30,36 @@ fi
 [ -s "$tmp/$ASSET" ] || die "empty download from $url"
 
 say "extracting..."
-if command -v unzip >/dev/null 2>&1; then
-  unzip -oq "$tmp/$ASSET" -d "$tmp" || die "unzip failed"
-elif command -v python3 >/dev/null 2>&1; then
-  python3 -m zipfile -e "$tmp/$ASSET" "$tmp" || die "extract failed"
-else
-  die "need unzip or python3 to extract"
-fi
-DEB="$(ls "$tmp"/*.deb 2>/dev/null | head -1)"
-[ -n "$DEB" ] && [ -s "$DEB" ] || die "no .deb inside the zip"
+mkdir -p "$tmp/files"
+tar xzf "$tmp/$ASSET" -C "$tmp/files" 2>/dev/null \
+  || tar xzf "$tmp/$ASSET" -C "$tmp/files" || die "extract failed"
+[ -f "$tmp/files/eac-tool" ] || die "binary missing in archive"
 
 say "installing (this needs your password)..."
-if command -v apt-get >/dev/null 2>&1; then
-  $SUDO apt-get install -y "$DEB" >/dev/null 2>&1 \
-    || $SUDO dpkg -i "$DEB" \
-    || die "install failed"
-else
-  $SUDO dpkg -i "$DEB" || die "dpkg not available / install failed"
+$SUDO mkdir -p /opt/linou-tool /usr/share/applications /usr/share/icons/hicolor/scalable/apps
+$SUDO install -m 755 "$tmp/files/eac-tool" /opt/linou-tool/eac-tool || die "install binary failed"
+if [ -f "$tmp/files/linou-tool.desktop" ]; then
+  $SUDO install -m 644 "$tmp/files/linou-tool.desktop" /usr/share/applications/linou-tool.desktop || true
+fi
+if [ -f "$tmp/files/linou-tool.svg" ]; then
+  $SUDO install -m 644 "$tmp/files/linou-tool.svg" /usr/share/icons/hicolor/scalable/apps/linou-tool.svg || true
+fi
+command -v gtk-update-icon-cache >/dev/null 2>&1 && $SUDO gtk-update-icon-cache -f /usr/share/icons/hicolor >/dev/null 2>&1 || true
+command -v update-desktop-database >/dev/null 2>&1 && $SUDO update-desktop-database /usr/share/applications >/dev/null 2>&1 || true
+
+# browser (best effort, per distro)
+have_browser(){ command -v chromium >/dev/null 2>&1 || command -v chromium-browser >/dev/null 2>&1 || command -v google-chrome >/dev/null 2>&1; }
+if ! have_browser; then
+  say "installing chromium..."
+  if command -v pacman >/dev/null 2>&1; then
+    $SUDO pacman -Sy --noconfirm --needed chromium >/dev/null 2>&1 || true
+  elif command -v apt-get >/dev/null 2>&1; then
+    ( $SUDO apt-get install -y chromium-browser || $SUDO apt-get install -y chromium ) >/dev/null 2>&1 || true
+  elif command -v dnf >/dev/null 2>&1; then
+    $SUDO dnf install -y chromium >/dev/null 2>&1 || true
+  elif command -v zypper >/dev/null 2>&1; then
+    $SUDO zypper -n install chromium >/dev/null 2>&1 || true
+  fi
 fi
 
 say "done — open 'Linou' from your applications menu."
