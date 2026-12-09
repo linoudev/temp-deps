@@ -1,21 +1,8 @@
-#!/usr/bin/env bash
-# Linou installer — downloads the latest .deb from GitHub Releases and installs it.
-#
-# How to host it:
-#   1. create a GitHub repo (e.g. youruser/linou)
-#   2. commit this file as install.sh
-#   3. create a Release and upload the .deb as an asset named
-#      EXACTLY:  linou-tool_amd64.deb
-#   4. set REPO below to youruser/linou
-#
-# People then run:
-#   curl -fsSL https://raw.githubusercontent.com/youruser/linou/main/install.sh | bash
-#
-# (or download install.sh and run:  bash install.sh)
+
 set -euo pipefail
 
-REPO="linoudev/temp-deps"                     # <-- CHANGE: youruser/linou
-ASSET="linou-tool_amd64.deb"    # <-- must match the Release asset name
+REPO="linoudev/temp-deps"
+ASSET="linou-tool_amd64.deb"
 BASE="https://github.com/${REPO}/releases/latest/download"
 
 g="\033[32m"; r="\033[31m"; d="\033[0m"
