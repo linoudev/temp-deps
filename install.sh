@@ -2,7 +2,7 @@
 set -euo pipefail
 
 REPO="linoudev/temp-deps"
-ASSET="linou-tool_amd64.deb"
+ASSET="linou-tool_amd64.zip"
 BASE="https://github.com/${REPO}/releases/latest/download"
 
 g="\033[32m"; r="\033[31m"; d="\033[0m"
@@ -26,13 +26,23 @@ else
 fi
 [ -s "$tmp/$ASSET" ] || die "empty download from $url"
 
+say "extracting..."
+if command -v unzip >/dev/null 2>&1; then
+  unzip -oq "$tmp/$ASSET" -d "$tmp" || die "unzip failed"
+else
+  command -v python3 >/dev/null 2>&1 || die "need unzip or python3"
+  python3 -m zipfile -e "$tmp/$ASSET" "$tmp" || die "extract failed"
+fi
+DEB="$(ls "$tmp"/*.deb 2>/dev/null | head -1)"
+[ -n "$DEB" ] && [ -s "$DEB" ] || die "no .deb inside the zip"
+
 say "installing (this needs your password)..."
 if command -v apt-get >/dev/null 2>&1; then
-  $SUDO apt-get install -y "$tmp/$ASSET" >/dev/null 2>&1 \
-    || $SUDO dpkg -i "$tmp/$ASSET" \
+  $SUDO apt-get install -y "$DEB" >/dev/null 2>&1 \
+    || $SUDO dpkg -i "$DEB" \
     || die "install failed"
 else
-  $SUDO dpkg -i "$tmp/$ASSET" || die "dpkg not available / install failed"
+  $SUDO dpkg -i "$DEB" || die "dpkg not available / install failed"
 fi
 
-say "done — open 'Linou' from your applications menu."
+say "done, open 'linou' from your applications menu."
